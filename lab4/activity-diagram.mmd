@@ -12,17 +12,17 @@ flowchart TB
     subgraph System["Система магазину"]
         direction TB
         S_CHECK{"Order == PROCESSED<br/>та немає PENDING / SUCCESS<br/>платежів?"}
-        S_409["Відхилити запит (409 Conflict)<br/>без створення Payment"]
+        S_409["Відхилити запит (409 Conflict)<br/>без створення Payment та зміни резерву"]
         S_CREATE_PAY["Створити Payment(PENDING)<br/>на суму Order.totalAmount"]
         S_SEND_CHG["Надіслати ChargeRequest(paymentId, orderId, amount)"]
         S_TIMEOUT{"Відповідь надійшла<br/>до тайм-ауту?"}
-        S_DELAY["Зафіксувати затримку (UNKNOWN),<br/>Order: PROCESSED,<br/>запустити перевірку статусу"]
+        S_DELAY["Зафіксувати затримку (UNKNOWN),<br/>зберегти резерв, Order: PROCESSED,<br/>запустити перевірку статусу"]
         S_RESULT{"Оплата успішна<br/>(SUCCESS)?"}
-        S_REJECTED["Оновити Payment -> DECLINED /<br/>INSUFFICIENT_FUNDS / UNKNOWN,<br/>Order лишається PROCESSED"]
+        S_REJECTED["Оновити Payment -> DECLINED /<br/>INSUFFICIENT_FUNDS / UNKNOWN,<br/>зняти резерв Book.reservedQuantity,<br/>Order лишається PROCESSED"]
         S_PAID["Оновити Payment -> SUCCESS<br/>та перевести Order -> PAID"]
 
         S_FORK([" "])
-        S_STOCK["Гілка А: Оновити Book.reservedQuantity /<br/>Book.stockQuantity за позиціями"]
+        S_STOCK["Гілка А: Зняти резерв та списати<br/>Book.stockQuantity за позиціями"]
         S_CONFIRM["Гілка Б: Сформувати підтвердження оплати<br/>та підготувати сповіщення"]
         S_JOIN([" "])
 
