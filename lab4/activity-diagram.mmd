@@ -16,9 +16,9 @@ flowchart TB
         S_CREATE_PAY["Створити Payment(PENDING)<br/>на суму Order.totalAmount"]
         S_SEND_CHG["Надіслати ChargeRequest(paymentId, orderId, amount)"]
         S_TIMEOUT{"Відповідь надійшла<br/>до тайм-ауту?"}
-        S_DELAY["Зафіксувати тайм-аут,<br/>Payment: PENDING, Order: PROCESSED,<br/>запустити перевірку статусу"]
+        S_DELAY["Зафіксувати затримку (UNKNOWN),<br/>Order: PROCESSED,<br/>запустити перевірку статусу"]
         S_RESULT{"Оплата успішна<br/>(SUCCESS)?"}
-        S_FAILED["Оновити Payment -> FAILED,<br/>Order лишається PROCESSED"]
+        S_REJECTED["Оновити Payment -> DECLINED /<br/>INSUFFICIENT_FUNDS / UNKNOWN,<br/>Order лишається PROCESSED"]
         S_PAID["Оновити Payment -> SUCCESS<br/>та перевести Order -> PAID"]
 
         S_FORK([" "])
@@ -35,7 +35,6 @@ flowchart TB
         G_RESP["Сформувати результат транзакції"]
     end
 
-    %% Потоки повідомлень та керування
     C_SEND_INIT -. "1. InitiatePayment(orderId, userId)" .-> S_CHECK
 
     S_CHECK -- "Ні" --> S_409
@@ -52,8 +51,8 @@ flowchart TB
     S_DELAY -. "Повідомлення про затримку" .-> C_DELAY
 
     S_TIMEOUT -- "Так" --> S_RESULT
-    S_RESULT -- "Ні (Відмова)" --> S_FAILED
-    S_FAILED -. "Повідомлення про відхилення" .-> C_FAIL
+    S_RESULT -- "Ні (Відмова / помилка)" --> S_REJECTED
+    S_REJECTED -. "Повідомлення про відхилення" .-> C_FAIL
 
     S_RESULT -- "Так (SUCCESS)" --> S_PAID
     S_PAID --> S_FORK
