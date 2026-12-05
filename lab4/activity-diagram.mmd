@@ -1,0 +1,68 @@
+flowchart TB
+    subgraph Client["Клієнт (Client UI)"]
+        direction TB
+        C_START((" ")) --> C_CLICK["Натиснути «Оплатити замовлення»"]
+        C_CLICK --> C_SEND_INIT["Надіслати InitiatePayment(orderId, userId)"]
+        C_ERR_409["Показати помилку 409 Conflict"] --> C_END((" "))
+        C_DELAY["Показати повідомлення про затримку оплати"] --> C_END
+        C_FAIL["Показати причину відхилення оплати"] --> C_END
+        C_OK["Показати успішну оплату (Order: PAID)"] --> C_END
+    end
+
+    subgraph System["Система магазину"]
+        direction TB
+        S_CHECK{"Order == PROCESSED<br/>та немає PENDING / SUCCESS<br/>платежів?"}
+        S_409["Відхилити запит (409 Conflict)<br/>без створення Payment"]
+        S_CREATE_PAY["Створити Payment(PENDING)<br/>на суму Order.totalAmount"]
+        S_SEND_CHG["Надіслати ChargeRequest(paymentId, orderId, amount)"]
+        S_TIMEOUT{"Відповідь надійшла<br/>до тайм-ауту?"}
+        S_DELAY["Зафіксувати тайм-аут,<br/>Payment: PENDING, Order: PROCESSED,<br/>запустити перевірку статусу"]
+        S_RESULT{"Оплата успішна<br/>(SUCCESS)?"}
+        S_FAILED["Оновити Payment -> FAILED,<br/>Order лишається PROCESSED"]
+        S_PAID["Оновити Payment -> SUCCESS<br/>та перевести Order -> PAID"]
+
+        S_FORK([" "])
+        S_STOCK["Гілка А: Оновити Book.reservedQuantity /<br/>Book.stockQuantity за позиціями"]
+        S_CONFIRM["Гілка Б: Сформувати підтвердження оплати<br/>та підготувати сповіщення"]
+        S_JOIN([" "])
+
+        S_SEND_OK["Надіслати PaymentSucceeded(orderId, PAID)"]
+    end
+
+    subgraph Gateway["Платіжний шлюз"]
+        direction TB
+        G_PROC["Обробити транзакцію"]
+        G_RESP["Сформувати результат транзакції"]
+    end
+
+    %% Потоки повідомлень та керування
+    C_SEND_INIT -. "1. InitiatePayment(orderId, userId)" .-> S_CHECK
+
+    S_CHECK -- "Ні" --> S_409
+    S_409 -. "409 Conflict" .-> C_ERR_409
+
+    S_CHECK -- "Так" --> S_CREATE_PAY
+    S_CREATE_PAY --> S_SEND_CHG
+    S_SEND_CHG -. "2. ChargeRequest(paymentId, orderId, amount)" .-> G_PROC
+
+    G_PROC --> G_RESP
+    G_RESP -. "PaymentResult / або затримка до тайм-ауту" .-> S_TIMEOUT
+
+    S_TIMEOUT -- "Ні (Тайм-аут)" --> S_DELAY
+    S_DELAY -. "Повідомлення про затримку" .-> C_DELAY
+
+    S_TIMEOUT -- "Так" --> S_RESULT
+    S_RESULT -- "Ні (Відмова)" --> S_FAILED
+    S_FAILED -. "Повідомлення про відхилення" .-> C_FAIL
+
+    S_RESULT -- "Так (SUCCESS)" --> S_PAID
+    S_PAID --> S_FORK
+
+    S_FORK --> S_STOCK
+    S_FORK --> S_CONFIRM
+
+    S_STOCK --> S_JOIN
+    S_CONFIRM --> S_JOIN
+
+    S_JOIN --> S_SEND_OK
+    S_SEND_OK -. "3. PaymentSucceeded(orderId, PAID)" .-> C_OK
