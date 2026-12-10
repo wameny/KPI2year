@@ -15,9 +15,36 @@
 4. **PaymentService:** створення платіжних спроб, обмін запитами й результатами з платіжним шлюзом, оновлення статусів платежу та підтримка повторних спроб оплати за одним замовленням
 5. **BookService:** контроль наявності книг, резервування примірників, зняття броні та зменшення залишків після успішної оплати
 6. **CatalogService:** робота з книгами, авторами та категоріями
-7. **Data Access Layer (DAL):** шар репозиторіїв і транзакцій поверх БД для сутностей
-8. **Database (PostgreSQL 15+):** зберігання реляційних таблиць і підтримка зв'язків та цілісності
+7. **Data Access Layer:** шар репозиторіїв і транзакцій поверх БД для сутностей
+8. **Database (PostgreSQL):** зберігання реляційних таблиць і підтримка зв'язків та цілісності
 
 ## 3. Зовнішні інтеграції
 
 - **External Payment Gateway:** виконання списання коштів за запитом системи та передача результату транзакції
+
+## 4. Інтерфейси (Provided / Required)
+
+- **Client UI**
+  - Provides: немає (кінцевий клієнтський інтерфейс)
+  - Requires: `ClientAPI` (від `Backend API / Gateway`)
+- **Backend API / Gateway**
+  - Provides: `ClientAPI`, `GatewayWebhook`
+  - Requires: `OrderOps`, `PaymentOps`, `BookOps`, `CatalogOps`
+- **OrderService**
+  - Provides: `OrderOps`
+  - Requires: `StockReservation`, `StorageAccess`
+- **PaymentService**
+  - Provides: `PaymentOps`
+  - Requires: `OrderOps`, `StockReservation`, `GatewayClient`, `StorageAccess`
+- **BookService**
+  - Provides: `BookOps`, `StockReservation`
+  - Requires: `StorageAccess`
+- **CatalogService**
+  - Provides: `CatalogOps`
+  - Requires: `StorageAccess`
+- **Data Access Layer (DAL)**
+  - Provides: `StorageAccess`
+  - Requires: `DatabaseDriver`
+- **Database (PostgreSQL)**
+  - Provides: `DatabaseDriver`
+  - Requires: немає
