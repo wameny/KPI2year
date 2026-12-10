@@ -1,0 +1,70 @@
+flowchart TB
+    %% Зовнішні актори та інтеграції (Out-of-Scope)
+    subgraph External_Actors["Зовнішні користувачі (Out-of-Scope)"]
+        direction LR
+        Guest(["Guest"])
+        AuthUser(["Authenticated User"])
+        Admin(["Admin"])
+    end
+
+    subgraph External_Gateway["Зовнішня інтеграція (Out-of-Scope)"]
+        EPG["External Payment Gateway<br/><i>Списання коштів та результат транзакції</i>"]
+    end
+
+    %% Межа системи Book Shop (In-Scope)
+    subgraph BookShop_System["Межа системи: Book Shop (In-Scope)"]
+        direction TB
+
+        ClientUI["<b>Client UI</b><br/><i>Каталог, замовлення, оплата,<br/>статуси та повідомлення</i><br/><small>Req: ClientAPI</small>"]
+
+        Gateway["<b>Backend API / Gateway</b><br/><i>Прийом запитів і колбеків,<br/>первинна валідація, помилки</i><br/><small>Prov: ClientAPI, GatewayWebhook<br/>Req: OrderOps, PaymentOps, BookOps, CatalogOps</small>"]
+
+        subgraph Business_Services["Бізнес-сервіси"]
+            direction LR
+
+            CatalogSvc["<b>CatalogService</b><br/><i>Каталог книг, авторів<br/>та категорій</i><br/><small>Prov: CatalogOps | Req: StorageAccess</small>"]
+
+            BookSvc["<b>BookService</b><br/><i>Наявність, бронь примірників,<br/>зняття броні та списання залишків<br/>після оплати</i><br/><small>Prov: BookOps, StockReservation<br/>Req: StorageAccess</small>"]
+
+            OrderSvc["<b>OrderService</b><br/><i>Замовлення, фіксація ціни одиниці,<br/>контроль статусу замовлення<br/>та відсутності активних платежів</i><br/><small>Prov: OrderOps | Req: StockReservation, StorageAccess</small>"]
+
+            PaymentSvc["<b>PaymentService</b><br/><i>Платіжні спроби, статуси оплати,<br/>повторні спроби для замовлення<br/>зі статусом PROCESSED</i><br/><small>Prov: PaymentOps | Req: OrderOps, StockReservation,<br/>GatewayClient, StorageAccess</small>"]
+        end
+
+        DAL["<b>Data Access Layer (DAL)</b><br/><i>Репозиторії та транзакції<br/>поверх сутностей БД</i><br/><small>Prov: StorageAccess | Req: DatabaseDriver</small>"]
+
+        DB[("<b>Database (PostgreSQL)</b><br/><i>Реляційні таблиці, зв'язки<br/>та цілісність даних</i><br/><small>Prov: DatabaseDriver</small>")]
+    end
+
+    %% Взаємодія з користувачами
+    Guest -->|"HTTPS / UI"| ClientUI
+    AuthUser -->|"HTTPS / UI"| ClientUI
+    Admin -->|"HTTPS / UI"| ClientUI
+
+    %% Клієнт <-> Backend API / Gateway
+    ClientUI -->|"REST (ClientAPI)"| Gateway
+    Gateway -->|"REST (відповіді / помилки)"| ClientUI
+
+    %% Gateway <-> Бізнес-сервіси
+    Gateway -->|"внутрішній виклик (CatalogOps)<br/><i>книги, автори, категорії</i>"| CatalogSvc
+    Gateway -->|"внутрішній виклик (BookOps)<br/><i>наявність і залишки книг</i>"| BookSvc
+    Gateway -->|"внутрішній виклик (OrderOps)<br/><i>створення, ціна, статус замовлення</i>"| OrderSvc
+    Gateway -->|"внутрішній виклик (PaymentOps)<br/><i>оплата та повторні спроби</i>"| PaymentSvc
+
+    %% Міжсервісні залежності (Required інтерфейси)
+    OrderSvc -->|"внутрішній виклик (StockReservation)<br/><i>резервування / зняття броні примірників</i>"| BookSvc
+    PaymentSvc -->|"внутрішній виклик (OrderOps)<br/><i>перевірка статусу замовлення</i>"| OrderSvc
+    PaymentSvc -->|"внутрішній виклик (StockReservation)<br/><i>підтвердження / зняття броні при оплаті</i>"| BookSvc
+
+    %% Інтеграція з External Payment Gateway
+    PaymentSvc -->|"REST / HTTPS (GatewayClient)<br/><i>запит на списання коштів</i>"| EPG
+    EPG -->|"Webhook / HTTPS (GatewayWebhook)<br/><i>результат транзакції</i>"| Gateway
+    Gateway -->|"внутрішній виклик (PaymentOps)<br/><i>оновлення статусу платежу</i>"| PaymentSvc
+
+    %% Доступ до сховища даних
+    CatalogSvc -->|"внутрішній виклик (StorageAccess)"| DAL
+    BookSvc -->|"внутрішній виклик (StorageAccess)"| DAL
+    OrderSvc -->|"внутрішній виклик (StorageAccess)"| DAL
+    PaymentSvc -->|"внутрішній виклик (StorageAccess)"| DAL
+
+    DAL -->|"SQL / TCP (DatabaseDriver)<br/><i>транзакції та запити</i>"| DB
