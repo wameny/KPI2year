@@ -4,7 +4,7 @@
 
 Ситема Book Shop - це онлайн-магазин книжок різних жанрів, авторів і різних видавництв
 
-- **У межах системи (In-Scope):** клієнтський інтерфейс (`Client UI`), серверний API (`Backend API / Gateway`), бізнес-сервіси (`OrderService, PaymentService, BookService, CatalogService`), шар доступу до даних (`Data Access Layer`) і база даних (`PostgreSQL`)
+- **У межах системи (In-Scope):** клієнтський інтерфейс (`Client UI`), серверний API (`Backend API / Gateway`), бізнес-сервіси (`OrderService, PaymentService, BookService, CatalogService, NotificationService`), шар доступу до даних (`Data Access Layer`) і база даних (`PostgreSQL`)
 - **Поза межами системи (External / Out-of-Scope):** користувачі (`Guest`, `Authenticated User`, `Admin`) та зовнішній платіжний шлюз (`External Payment Gateway`)
 
 ## 2. Внутрішні компоненти (Модулі)
@@ -15,8 +15,9 @@
 4. **PaymentService:** створення платіжних спроб, обмін запитами й результатами з платіжним шлюзом, оновлення статусів платежу та підтримка повторних спроб оплати за одним замовленням
 5. **BookService:** контроль наявності книг, резервування примірників, зняття броні та зменшення залишків після успішної оплати
 6. **CatalogService:** робота з книгами, авторами та категоріями
-7. **Data Access Layer:** шар репозиторіїв і транзакцій поверх БД для сутностей
-8. **Database (PostgreSQL):** зберігання реляційних таблиць і підтримка зв'язків та цілісності
+7. **NotificationService:** підготовка та надсилання клієнту сповіщень про результат платежу.
+8. **Data Access Layer:** шар репозиторіїв і транзакцій поверх БД для сутностей
+9. **Database (PostgreSQL):** зберігання реляційних таблиць і підтримка зв'язків та цілісності
 
 ## 3. Зовнішні інтеграції
 
@@ -26,25 +27,28 @@
 
 - **Client UI**
   - Provides: немає (кінцевий клієнтський інтерфейс)
-  - Requires: `ClientAPI` (від `Backend API / Gateway`)
+  - Requires: `ClientAPI`
 - **Backend API / Gateway**
   - Provides: `ClientAPI`, `GatewayWebhook`
   - Requires: `OrderOps`, `PaymentOps`, `BookOps`, `CatalogOps`
 - **OrderService**
   - Provides: `OrderOps`
-  - Requires: `StockReservation`, `StorageAccess`
+  - Requires: `StockReservation`, `AlertDispatch`, `StorageAccess`
 - **PaymentService**
   - Provides: `PaymentOps`
-  - Requires: `OrderOps`, `StockReservation`, `GatewayClient`, `StorageAccess`
+  - Requires: `OrderOps`, `StockReservation`, `AlertDispatch`, `GatewayClient`, `StorageAccess`
 - **BookService**
   - Provides: `BookOps`, `StockReservation`
   - Requires: `StorageAccess`
 - **CatalogService**
   - Provides: `CatalogOps`
   - Requires: `StorageAccess`
+- **NotificationService**
+  - Provides: `AlertDispatch`
+  - Requires: `StorageAccess`
 - **Data Access Layer (DAL)**
   - Provides: `StorageAccess`
   - Requires: `DatabaseDriver`
-- **Database (PostgreSQL)**
+- **Database (PostgreSQL 15+)**
   - Provides: `DatabaseDriver`
   - Requires: немає
